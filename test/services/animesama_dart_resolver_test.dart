@@ -21,7 +21,7 @@ class FixtureFetcher {
     // Point d'entrée domaine -> renvoie anime-sama.to.
     if (url.contains('anime-sama.pw')) {
       return const HttpResponse(
-          statusCode: 200, body: '<a href="https://anime-sama.to/">S</a>');
+          statusCode: 200, body: '<a href="https://anime-sama.tv/">S</a>');
     }
     if (url.startsWith('https://anime-sama.to') &&
         method == HttpMethod.head) {
@@ -96,18 +96,18 @@ void main() {
             followRedirects = true}) async {
           httpCalls++;
           if (method == HttpMethod.head &&
-              url == 'https://anime-sama.to/catalogue/') {
+              url == 'https://anime-sama.tv/catalogue/') {
             return const HttpResponse(statusCode: 200);
           }
-          if (url == 'https://anime-sama.to/catalogue/' &&
+          if (url == 'https://anime-sama.tv/catalogue/' &&
               (query?.containsKey('search') ?? false)) {
             return const HttpResponse(
               statusCode: 200,
               body:
-                  '<a href="https://anime-sama.to/catalogue/mock-show/"><h2>Mock Show</h2></a>',
+                  '<a href="https://anime-sama.tv/catalogue/mock-show/"><h2>Mock Show</h2></a>',
             );
           }
-          if (url == 'https://anime-sama.to/catalogue/mock-show/') {
+          if (url == 'https://anime-sama.tv/catalogue/mock-show/') {
             return const HttpResponse(
               statusCode: 200,
               body: '''
@@ -125,7 +125,7 @@ void main() {
           }
           // Saison 1 : filever hex commençant par une lettre (VOSTFR + VF)
           if (url ==
-              'https://anime-sama.to/catalogue/mock-show/saison1/vostfr/') {
+              'https://anime-sama.tv/catalogue/mock-show/saison1/vostfr/') {
             return const HttpResponse(
                 statusCode: 200,
                 body: "<script src='episodes.js?filever=e20d0f7c54dd'></script>");
@@ -136,7 +136,7 @@ void main() {
                 body: "var eps1 = ['https://uqload.vc/embed-abc123.html'];");
           }
           // OAV : VOSTFR uniquement (absent en VF)
-          if (url == 'https://anime-sama.to/catalogue/mock-show/oav/vostfr/') {
+          if (url == 'https://anime-sama.tv/catalogue/mock-show/oav/vostfr/') {
             return const HttpResponse(
                 statusCode: 200,
                 body: "<script src='episodes.js?filever=c56d0535c4eb'></script>");
@@ -146,12 +146,12 @@ void main() {
                 statusCode: 200,
                 body: "var eps1 = ['https://uqload.vc/embed-oav001.html'];");
           }
-          if (url == 'https://anime-sama.to/catalogue/mock-show/oav/vf/') {
+          if (url == 'https://anime-sama.tv/catalogue/mock-show/oav/vf/') {
             return const HttpResponse(statusCode: 404);
           }
           // Saison Vide : 0 épisodes jouables (ne doit PAS couper Saison 2 ni Kai !)
           if (url ==
-              'https://anime-sama.to/catalogue/mock-show/vide/vostfr/') {
+              'https://anime-sama.tv/catalogue/mock-show/vide/vostfr/') {
             return const HttpResponse(
                 statusCode: 200,
                 body: "<script src='episodes.js?filever=a11111111111'></script>");
@@ -161,8 +161,8 @@ void main() {
           }
           // Saison 2 : filever hex (VOSTFR + VF)
           if (url ==
-                  'https://anime-sama.to/catalogue/mock-show/saison2/vostfr/' ||
-              url == 'https://anime-sama.to/catalogue/mock-show/saison2/vf/') {
+                  'https://anime-sama.tv/catalogue/mock-show/saison2/vostfr/' ||
+              url == 'https://anime-sama.tv/catalogue/mock-show/saison2/vf/') {
             return const HttpResponse(
                 statusCode: 200,
                 body: "<script src='episodes.js?filever=ab61ae6fa9d0'></script>");
@@ -180,7 +180,7 @@ void main() {
             );
           }
           // Kai : après la saison vide et le commentaire HTML
-          if (url == 'https://anime-sama.to/catalogue/mock-show/kai/vostfr/') {
+          if (url == 'https://anime-sama.tv/catalogue/mock-show/kai/vostfr/') {
             return const HttpResponse(
                 statusCode: 200,
                 body: "<script src='episodes.js?filever=fd0123456789'></script>");
@@ -231,18 +231,18 @@ void main() {
             query,
             followRedirects = true}) async {
           if (method == HttpMethod.head &&
-              url == 'https://anime-sama.to/catalogue/') {
+              url == 'https://anime-sama.tv/catalogue/') {
             return const HttpResponse(statusCode: 200);
           }
-          if (url == 'https://anime-sama.to/catalogue/' &&
+          if (url == 'https://anime-sama.tv/catalogue/' &&
               (query?.containsKey('search') ?? false)) {
             return const HttpResponse(
               statusCode: 200,
               body:
-                  '<a href="https://anime-sama.to/catalogue/test-anime/"><h2>Test Anime</h2></a>',
+                  '<a href="https://anime-sama.tv/catalogue/test-anime/"><h2>Test Anime</h2></a>',
             );
           }
-          if (url == 'https://anime-sama.to/catalogue/test-anime/') {
+          if (url == 'https://anime-sama.tv/catalogue/test-anime/') {
             return const HttpResponse(
               statusCode: 200,
               body:
@@ -250,7 +250,7 @@ void main() {
             );
           }
           if (url ==
-              'https://anime-sama.to/catalogue/test-anime/saison1/vostfr/') {
+              'https://anime-sama.tv/catalogue/test-anime/saison1/vostfr/') {
             return const HttpResponse(
               statusCode: 200,
               body: '''
@@ -307,18 +307,18 @@ void main() {
             query,
             followRedirects = true}) async {
           if (method == HttpMethod.head &&
-              url == 'https://anime-sama.to/catalogue/') {
+              url == 'https://anime-sama.tv/catalogue/') {
             return const HttpResponse(statusCode: 200);
           }
-          if (url == 'https://anime-sama.to/catalogue/' &&
+          if (url == 'https://anime-sama.tv/catalogue/' &&
               (query?.containsKey('search') ?? false)) {
             return const HttpResponse(
               statusCode: 200,
               body:
-                  '<a href="https://anime-sama.to/catalogue/test-anime2/"><h2>Test Anime 2</h2></a>',
+                  '<a href="https://anime-sama.tv/catalogue/test-anime2/"><h2>Test Anime 2</h2></a>',
             );
           }
-          if (url == 'https://anime-sama.to/catalogue/test-anime2/') {
+          if (url == 'https://anime-sama.tv/catalogue/test-anime2/') {
             return const HttpResponse(
               statusCode: 200,
               body:
@@ -326,7 +326,7 @@ void main() {
             );
           }
           if (url ==
-              'https://anime-sama.to/catalogue/test-anime2/saison1/vostfr/') {
+              'https://anime-sama.tv/catalogue/test-anime2/saison1/vostfr/') {
             return const HttpResponse(
               statusCode: 200,
               body: '''

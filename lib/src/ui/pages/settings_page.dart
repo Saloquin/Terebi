@@ -235,7 +235,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
         networkOk: () async {
           try {
             final resp = await httpClient
-                .get(Uri.parse('https://anime-sama.to/'))
+                .get(Uri.parse('https://anime-sama.tv/'))
                 .timeout(const Duration(seconds: 8));
             return resp.statusCode < 500;
           } catch (_) {

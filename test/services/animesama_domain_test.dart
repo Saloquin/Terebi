@@ -113,5 +113,20 @@ void main() {
       });
       expect(await resolveCurrentDomain(fetch.call), kFallbackDomain);
     });
+
+    test('ignore un domaine redirigé vers /transfert/', () async {
+      final fetch = RoutedFetcher({
+        'https://$kFallbackDomain/catalogue/': const HttpResponse(
+          statusCode: 200,
+          finalUrl: 'https://$kFallbackDomain/transfert/',
+        ),
+        'anime-sama.pw': const HttpResponse(
+          statusCode: 200,
+          body: '<a href="https://anime-sama.new/">Site</a>',
+        ),
+        'https://anime-sama.new': const HttpResponse(statusCode: 200),
+      });
+      expect(await resolveCurrentDomain(fetch.call), 'anime-sama.new');
+    });
   });
 }

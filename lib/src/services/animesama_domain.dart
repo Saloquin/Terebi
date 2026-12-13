@@ -15,7 +15,7 @@ import 'animesama_http_client.dart';
 
 /// Domaine de repli si la résolution échoue (identique au Python
 /// `FALLBACK_DOMAIN`).
-const String kFallbackDomain = 'anime-sama.to';
+const String kFallbackDomain = 'anime-sama.tv';
 
 /// URL du point d'entrée stable qui redirige vers le domaine courant.
 const String kEntryPointUrl = 'https://anime-sama.pw/';
@@ -56,19 +56,20 @@ String? parseDomainFromEntryHtml(String htmlContent) {
 /// Résout le domaine courant d'anime-sama via [fetch].
 ///
 /// Stratégie (fiabilité > fraîcheur) : on privilégie [kFallbackDomain]
-/// (`anime-sama.to`), le domaine dont la STRUCTURE HTML est celle que le
+/// (`anime-sama.tv`), le domaine dont la STRUCTURE HTML est celle que le
 /// scraping sait lire. Les miroirs annoncés par `anime-sama.pw` (`.si`, `.fr`…)
-/// servent souvent un HTML différent (recherche ignorée, URLs relatives) qui
-/// casse le scraping — on ne les utilise donc QUE si `.to` est injoignable.
+/// peuvent pointer vers un ancien domaine en cours de transfert — on ne les
+/// utilise donc QUE si le domaine principal est injoignable ou redirigé vers
+/// `/transfert/`.
 ///
-/// 1. Si `anime-sama.to` répond (HEAD 2xx/3xx) → on le garde.
+/// 1. Si `anime-sama.tv` répond (HEAD 2xx sans redirection `/transfert/`) → on le garde.
 /// 2. Sinon, on interroge `anime-sama.pw` pour un domaine de secours, en
 ///    suivant sa redirection finale.
 /// 3. Ultime repli : [kFallbackDomain].
 ///
 /// Best-effort : n'échoue jamais.
 Future<String> resolveCurrentDomain(HttpFetcher fetch) async {
-  // 1. anime-sama.to d'abord : structure connue, scraping fiable.
+  // 1. Domaine principal d'abord : structure connue, scraping fiable.
   if (await _isReachable(fetch, kFallbackDomain)) {
     return kFallbackDomain;
   }
@@ -90,7 +91,8 @@ Future<String> resolveCurrentDomain(HttpFetcher fetch) async {
   return (resolved != null && resolved.isNotEmpty) ? resolved : kFallbackDomain;
 }
 
-/// Vrai si `https://<domain>/catalogue/` répond avec un statut exploitable.
+/// Vrai si `https://<domain>/catalogue/` répond avec un statut exploitable
+/// (sans rediriger vers une page de déménagement `/transfert/`).
 Future<bool> _isReachable(HttpFetcher fetch, String domain) async {
   try {
     final resp = await fetch(
@@ -98,8 +100,12 @@ Future<bool> _isReachable(HttpFetcher fetch, String domain) async {
       method: HttpMethod.head,
       headers: kHeadersBase,
     );
-    // 2xx (ok) suffit ; certains hôtes répondent 200 direct.
-    return resp.ok;
+    if (!resp.ok) return false;
+    // Garde anti-page de transfert : lors d'un changement de TLD (ex. .to -> .tv),
+    // l'ancien domaine renvoie 302 -> /transfert/ (200 OK) sans aucun contenu.
+    final finalUrl = resp.finalUrl?.toLowerCase() ?? '';
+    if (finalUrl.contains('/transfert')) return false;
+    return true;
   } catch (_) {
     return false;
   }

@@ -289,7 +289,7 @@ CatalogueDetailData parseCatalogueDetail(String htmlContent, String slug) {
         cdnImageUrl(cardSlug);
     final fullUrl = href.startsWith('http')
         ? href
-        : 'https://anime-sama.to${href.startsWith('/') ? href : '/$href'}';
+        : 'https://anime-sama.tv${href.startsWith('/') ? href : '/$href'}';
     similarAnime.add(CatalogueCard(
       title: nom,
       url: fullUrl,
