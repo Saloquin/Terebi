@@ -12,10 +12,10 @@ import '../../domain/models/user_account.dart';
 import '../remote/turso_client.dart';
 import 'settings_repository.dart';
 
-/// Configuration par défaut de la base de données Turso Terebi.
-const defaultTursoUrl = 'https://terebi-saloquin.aws-eu-west-1.turso.io';
+/// Configuration par défaut de la base de données libSQL Terebi (auto-hébergée sur miniserver).
+const defaultTursoUrl = 'https://terebi-db.saloquin.com';
 const defaultTursoToken =
-    'eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTI4NzY4MTYsImlkIjoiMDFhMTZmYzktMGQwMS03ZDNjLThiNWEtYjQxZTA3OGYyYzY4Iiwia2lkIjoiTXRPeDVrUHRWOVRqZEpQMDNyUXZGRklCaENydnB4LUs3MG5rUFVzQjlUdyIsInJpZCI6IjAyYmUyYzBkLWViZDctNDRjMS04ZjI4LWZkNGQ5MjQzMTY2NCJ9.uXLu6xYQmxVb3xtYr86njwTat0r9Oeedn2Vp1vY1QTzSndk4EzpyBdBB6ikYMHcNeJGCC3AqC1VyELXBgMikCA';
+    'eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTg0OTcwMzB9.z8zrXgXSjwXW6kw08jLOeCbAs-6QDKaFHT8P2Jqv_hPThynYr5II7izqN8lR3uuMuSeC_VXVm9kWrvju37nzDg';
 
 class UserProfileStats {
   final int totalEntries;
