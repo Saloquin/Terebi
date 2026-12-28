@@ -34,6 +34,7 @@ class DartAnimeSamaResolver implements StreamResolver {
 
   /// Domaine résolu, mis en cache après la 1re résolution (comme `ensure_domain`).
   String? _domain;
+  Future<String>? _inFlightDomain;
 
   /// Cache en mémoire des MAL IDs résolus (optimisation instantanée pour AniSkip).
   final Map<String, int> _malIdBySlug = {};
@@ -52,8 +53,15 @@ class DartAnimeSamaResolver implements StreamResolver {
   DartAnimeSamaResolver({required this.fetch});
 
   /// Résout (une fois) puis renvoie le domaine anime-sama courant.
-  Future<String> _ensureDomain() async {
-    return _domain ??= await resolveCurrentDomain(fetch);
+  /// Déduplique les appels concurrents pour éviter N requêtes HEAD au démarrage.
+  Future<String> _ensureDomain() {
+    if (_domain != null) return Future.value(_domain!);
+    return _inFlightDomain ??= resolveCurrentDomain(fetch).then((d) {
+      _domain = d;
+      return d;
+    }).whenComplete(() {
+      _inFlightDomain = null;
+    });
   }
 
   bool _isVf(PlaybackLanguage language) => language == PlaybackLanguage.vf;

@@ -4,6 +4,7 @@
 /// qui utilisent NativeDatabase.memory() directement.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -12,23 +13,24 @@ import 'package:path_provider/path_provider.dart';
 
 import 'database.dart';
 
-/// Crée la [TerebiDatabase] connectée au fichier SQLite de l'application.
+/// Crée la [TerebiDatabase] connectée au fichier SQLite de l'application
+/// sur un isolate dédié pour ne jamais bloquer le thread UI au démarrage.
 Future<TerebiDatabase> openProductionDatabase() async {
   final dir = await getApplicationDocumentsDirectory();
   final dbFile = File(p.join(dir.path, 'terebi.sqlite'));
-  final db = TerebiDatabase(NativeDatabase(dbFile));
-  // Nettoyage au démarrage des positions de reprise parasites résiduelles
+  final db = TerebiDatabase(NativeDatabase.createInBackground(dbFile));
+  // Nettoyage non bloquant au démarrage des positions de reprise parasites résiduelles
   // (épisodes non vus avec position en fin de vidéo suite à fuite de stream ou générique).
-  try {
-    await db.customStatement('''
+  unawaited(
+    db.customStatement('''
       UPDATE episode_progresses
       SET position_seconds = 0
       WHERE watched = 0 AND (
         (duration_seconds > 60 AND (position_seconds >= duration_seconds * 0.85 OR duration_seconds - position_seconds < 90))
         OR (duration_seconds IS NULL AND position_seconds >= 1200)
       );
-    ''');
-  } catch (_) {}
+    ''').catchError((_) {}),
+  );
   return db;
 }
 

@@ -40,8 +40,11 @@ HttpFetcher httpFetcherFromClient(http.Client client) {
     )..followRedirects = followRedirects;
     if (headers != null) request.headers.addAll(headers);
 
-    final streamed = await client.send(request);
-    final response = await http.Response.fromStream(streamed);
+    final streamed = await client
+        .send(request)
+        .timeout(const Duration(seconds: 12));
+    final response = await http.Response.fromStream(streamed)
+        .timeout(const Duration(seconds: 12));
 
     // En-têtes en minuscules pour un accès insensible à la casse côté logique.
     final lower = <String, String>{};

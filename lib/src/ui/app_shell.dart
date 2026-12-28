@@ -56,23 +56,31 @@ class AppShellDesktop extends ConsumerStatefulWidget {
 }
 
 class _AppShellDesktopState extends ConsumerState<AppShellDesktop> {
+  /// Onglets déjà visités : montés paresseusement à la première ouverture puis
+  /// conservés en mémoire dans l'[IndexedStack] (évite de lancer les 8 pages
+  /// et leurs requêtes réseau/DB simultanément au démarrage).
+  final Set<int> _mountedTabs = {0};
 
   @override
   void initState() {
     super.initState();
-    // Vérifie les mises à jour au démarrage si le toggle auto-update est activé.
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Déclenche la synchronisation bidirectionnelle intelligente en tâche de fond
-      try {
-        ref.read(syncServiceProvider).fullSync();
-      } catch (_) {}
+    // Décale légèrement les tâches de fond non critiques (synchro cloud,
+    // migration slugs, vérif MAJ) pour laisser le 1er affichage être instantané.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(seconds: 2), () async {
+        if (!mounted) return;
+        ref.read(slugMigrationProvider);
+        try {
+          ref.read(syncServiceProvider).fullSync();
+        } catch (_) {}
 
-      final settings = ref.read(settingsRepositoryProvider);
-      final autoUpdate =
-          await settings.get(SettingsKeys.autoUpdate, defaultValue: '1');
-      if (autoUpdate == '1' && mounted) {
-        _checkForUpdateOnStartup();
-      }
+        final settings = ref.read(settingsRepositoryProvider);
+        final autoUpdate =
+            await settings.get(SettingsKeys.autoUpdate, defaultValue: '1');
+        if (autoUpdate == '1' && mounted) {
+          _checkForUpdateOnStartup();
+        }
+      });
     });
   }
 
@@ -111,8 +119,8 @@ class _AppShellDesktopState extends ConsumerState<AppShellDesktop> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(slugMigrationProvider); // declenche la migration au 1er boot (non bloquant)
     final index = ref.watch(appNavigationIndexProvider);
+    _mountedTabs.add(index);
     // Pastille « nouvel episode » sur l'onglet Bibliotheque si au moins un
     // anime a le drapeau (reactif via le stream des cles new_episode:*).
     final hasNewEpisode = ref.watch(newEpisodeIdsProvider).maybeWhen(
@@ -191,7 +199,12 @@ class _AppShellDesktopState extends ConsumerState<AppShellDesktop> {
               autofocus: isTv,
               child: IndexedStack(
                 index: index,
-                children: [for (final d in _destinations) d.page],
+                children: [
+                  for (int i = 0; i < _destinations.length; i++)
+                    _mountedTabs.contains(i)
+                        ? _destinations[i].page
+                        : const SizedBox.shrink(),
+                ],
               ),
             ),
           ),

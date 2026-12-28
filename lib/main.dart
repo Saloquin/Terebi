@@ -9,6 +9,7 @@ import 'src/data/local/connection.dart';
 import 'src/data/repositories/settings_repository.dart';
 import 'src/services/tv_detection_service.dart';
 import 'src/ui/app_shell.dart';
+import 'src/ui/pages/home_providers.dart';
 import 'src/ui/splash_page.dart';
 import 'src/ui/theme/app_theme.dart';
 import 'src/ui/widgets/mini_player_overlay.dart';
@@ -19,7 +20,7 @@ Future<void> main() async {
   // Initialise media_kit (libmpv) pour le lecteur encastré + le splash.
   MediaKit.ensureInitialized();
 
-  // Ouvre la base SQLite locale (source de vérité du suivi) avant de démarrer l'UI.
+  // Ouvre la base SQLite locale (isolate dédié, non bloquant) avant de démarrer l'UI.
   final db = await openProductionDatabase();
 
   // Lit les préférences d'apparence pour l'état initial (thème + splash).
@@ -58,10 +59,10 @@ Future<void> main() async {
 
 /// Racine de l'application Terebi.
 class TerebiApp extends ConsumerStatefulWidget {
-  /// Joue l'écran de démarrage animé avant l'app si `true`.
+  /// Joue l'écran de démarrage animé pendant le chargement initial si `true`.
   final bool showSplash;
 
-  /// Lance la vérification de MAJ en arrière-plan au premier frame si `true`.
+  /// Lance la vérification de MAJ en arrière-plan si `true`.
   final bool autoUpdate;
 
   const TerebiApp({super.key, required this.showSplash, required this.autoUpdate});
@@ -74,18 +75,13 @@ class _TerebiAppState extends ConsumerState<TerebiApp> {
   late bool _splashDone = !widget.showSplash;
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.autoUpdate) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.invalidate(updateCheckProvider);
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
+    // Surveille l'état de chargement initial uniquement tant que le splash est affiché.
+    final isHomeReady = _splashDone
+        ? true
+        : ref.watch(homeStartupReadyProvider).hasValue;
+
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
       title: 'Terebi',
@@ -101,9 +97,21 @@ class _TerebiAppState extends ConsumerState<TerebiApp> {
           ],
         );
       },
-      home: _splashDone
-          ? const AppShell()
-          : SplashScreen(onDone: () => setState(() => _splashDone = true)),
+      // Monte AppShell dès la 1re frame sous le SplashScreen pour que l'accueil
+      // charge en parallèle et que le splash disparaisse à la seconde exacte où
+      // les données sont prêtes.
+      home: Stack(
+        children: [
+          const AppShell(),
+          if (!_splashDone)
+            SplashScreen(
+              isReady: isHomeReady,
+              onDone: () {
+                if (mounted) setState(() => _splashDone = true);
+              },
+            ),
+        ],
+      ),
     );
   }
 }

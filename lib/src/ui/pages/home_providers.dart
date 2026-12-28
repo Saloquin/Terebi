@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../domain/logic/anime_id.dart';
-import '../../domain/logic/effective_status_service.dart';
 import '../../domain/models/list_status.dart';
 import '../../domain/models/media.dart';
 import '../../services/stream_resolver.dart' show AnimeSamaCatalogueItem;
@@ -48,12 +47,14 @@ final continueWatchingProvider = FutureProvider<List<Media>>((ref) async {
       if (e.status == ListStatus.current)
         (updatedAt: e.entry.updatedAt, mediaId: e.entry.mediaId),
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final result = <Media>[];
-  for (final c in current) {
-    final m = await mediaRepo.getMedia(c.mediaId);
-    if (m != null) result.add(m);
-  }
-  return result;
+  if (current.isEmpty) return const [];
+  final mediaById = {
+    for (final m in await mediaRepo.getAllMedia()) m.mediaId: m,
+  };
+  return [
+    for (final c in current)
+      if (mediaById[c.mediaId] != null) mediaById[c.mediaId]!,
+  ];
 });
 
 /// « Sortis du moment » : planning anime-sama de la semaine, résolu en Media via
@@ -61,6 +62,10 @@ final continueWatchingProvider = FutureProvider<List<Media>>((ref) async {
 final recentlyReleasedProvider = FutureProvider<List<Media>>((ref) async {
   try {
     final items = await ref.watch(animeSamaPlanningProvider.future);
+    final mediaById = {
+      for (final m in await ref.watch(mediaRepositoryProvider).getAllMedia())
+        m.mediaId: m,
+    };
     final result = <Media>[];
     final seen = <int>{};
     for (final it in items) {
@@ -68,8 +73,8 @@ final recentlyReleasedProvider = FutureProvider<List<Media>>((ref) async {
       if (slug.isEmpty) continue;
       final id = animeSamaIdForSlug(slug);
       if (!seen.add(id)) continue;
-      final cached = await ref.watch(mediaRepositoryProvider).getMedia(id);
-      result.add(cached ?? Media.fromAnimeSama(slug: slug, title: it.title));
+      result.add(
+          mediaById[id] ?? Media.fromAnimeSama(slug: slug, title: it.title));
     }
     return result;
   } catch (_) {
@@ -88,6 +93,9 @@ final recentlyReleasedProvider = FutureProvider<List<Media>>((ref) async {
 Future<List<Media>> itemsToMedia(
     Ref ref, List<AnimeSamaCatalogueItem> items) async {
   final repo = ref.watch(mediaRepositoryProvider);
+  final mediaById = {
+    for (final m in await repo.getAllMedia()) m.mediaId: m,
+  };
   final result = <Media>[];
   final seen = <int>{};
   for (final it in items) {
@@ -95,8 +103,7 @@ Future<List<Media>> itemsToMedia(
     if (slug.isEmpty) continue;
     final id = animeSamaIdForSlug(slug);
     if (!seen.add(id)) continue;
-    final cached = await repo.getMedia(id);
-    result.add(cached ??
+    result.add(mediaById[id] ??
         Media.fromAnimeSama(
             slug: slug,
             title: it.title,
@@ -125,27 +132,26 @@ final byGenreProvider =
 /// occurrence décroissante ; à départage égal, ordre alphabétique pour un
 /// affichage stable. Retourne TOUS les genres concernés.
 ///
-/// IMPORTANT : on filtre sur le statut EFFECTIF (cf. [effectiveStatus]), pas sur
-/// `e.status` : « en cours » (current) n'est JAMAIS stocké, il est dérivé de la
-/// progression. Filtrer la colonne `status` ignorerait tous les animes en cours
-/// de visionnage — soit l'essentiel de ce que l'utilisateur regarde — et
-/// fausserait le tri des rangées de genre.
+/// Utilise [effectiveEntriesProvider] + un seul appel `getAllMedia()` au lieu
+/// de requêter SQLite par entrée en boucle (~500 requêtes -> 1).
 final watchedGenresProvider = FutureProvider<List<String>>((ref) async {
-  final entries = await ref.watch(listRepositoryProvider).getAllEntries();
+  final entriesAsync = ref.watch(effectiveEntriesProvider);
+  final entries = entriesAsync.hasValue
+      ? entriesAsync.requireValue
+      : await ref.watch(effectiveEntriesProvider.future);
   final mediaRepo = ref.watch(mediaRepositoryProvider);
-  final seasonProgress = ref.watch(seasonProgressRepositoryProvider);
   const kept = {
     ListStatus.completed,
     ListStatus.current,
     ListStatus.repeating,
   };
+  final mediaById = {
+    for (final m in await mediaRepo.getAllMedia()) m.mediaId: m,
+  };
   final counts = <String, int>{};
   for (final e in entries) {
-    final hasProgress =
-        e.progress > 0 || await seasonProgress.hasAnyProgress(e.mediaId);
-    final eff = effectiveStatus(entry: e, hasProgress: hasProgress);
-    if (eff == null || !kept.contains(eff)) continue;
-    final genres = (await mediaRepo.getMedia(e.mediaId))?.genres ?? const [];
+    if (!kept.contains(e.status)) continue;
+    final genres = mediaById[e.entry.mediaId]?.genres ?? const [];
     for (final g in genres) {
       counts[g] = (counts[g] ?? 0) + 1;
     }
@@ -164,14 +170,19 @@ final libraryFilterProvider =
     FutureProvider<({Set<int> ids, Set<String> titles})>((ref) async {
   final entries = await ref.watch(listRepositoryProvider).getAllEntries();
   final mediaRepo = ref.watch(mediaRepositoryProvider);
+  final mediaById = {
+    for (final m in await mediaRepo.getAllMedia()) m.mediaId: m,
+  };
   final ids = <int>{};
   final titles = <String>{};
   for (final e in entries) {
     ids.add(e.mediaId);
-    final m = await mediaRepo.getMedia(e.mediaId);
+    final m = mediaById[e.mediaId];
     if (m != null) {
       titles.add(normalizeAnimeTitle(m.title.preferred));
-      if (m.animeSamaTitle != null) titles.add(normalizeAnimeTitle(m.animeSamaTitle!));
+      if (m.animeSamaTitle != null) {
+        titles.add(normalizeAnimeTitle(m.animeSamaTitle!));
+      }
     }
   }
   return (ids: ids, titles: titles);
@@ -196,12 +207,14 @@ final recentlyWatchedProvider = StreamProvider<List<Media>>((ref) {
       if (completed.contains(h.mediaId)) continue; // exclut les termines
       if (seen.add(h.mediaId)) ids.add(h.mediaId);
     }
-    final result = <Media>[];
-    for (final id in ids) {
-      final m = await mediaRepo.getMedia(id);
-      if (m != null) result.add(m);
-    }
-    return result;
+    if (ids.isEmpty) return const <Media>[];
+    final mediaById = {
+      for (final m in await mediaRepo.getAllMedia()) m.mediaId: m,
+    };
+    return [
+      for (final id in ids)
+        if (mediaById[id] != null) mediaById[id]!,
+    ];
   });
 });
 
@@ -246,4 +259,23 @@ final recommendedProvider = FutureProvider<List<Media>>((ref) async {
 
   final kept = [for (final s in common) if (bySlug[s] != null) bySlug[s]!];
   return itemsToMedia(ref, kept);
+});
+
+/// Devient prêt dès que le contenu initial visible de la page d'accueil est
+/// chargé (données locales + hero/classiques), avec un plafond de sécurité en
+/// cas de perte réseau totale. Permet au SplashScreen de durer exactement le
+/// temps du chargement réel (ni plus, ni moins).
+final homeStartupReadyProvider = FutureProvider<bool>((ref) async {
+  Future<void> safe(Future<Object?> f) => f.then((_) {}, onError: (_) {});
+
+  await Future.wait([
+    safe(ref.watch(continueWatchingProvider.future)),
+    safe(ref.watch(recentlyWatchedProvider.future)),
+    safe(ref.watch(recentlyReleasedProvider.future)),
+    safe(ref.watch(classicsProvider.future)),
+  ]).timeout(
+    const Duration(seconds: 10),
+    onTimeout: () => const <void>[],
+  );
+  return true;
 });

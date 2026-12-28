@@ -35,48 +35,52 @@ class HomePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Tous les genres favoris (animes finis/en cours), du plus au moins présent.
     final genresAsync = ref.watch(watchedGenresProvider);
+    final genres = genresAsync.valueOrNull ?? const <String>[];
 
-    return ListView(
+    // 5 sections fixes en tête + 1 rangée par genre (montée paresseusement au scroll
+    // pour éviter de lancer 20+ scrapes simultanés au démarrage).
+    const fixedCount = 5;
+    return ListView.builder(
       padding: const EdgeInsets.all(16),
-      children: [
-        // 0. HERO « Nouvelles sorties » : carrousel plein-largeur (banniere +
-        //    titre + genres + description), defilement auto toutes les 10 s.
-        _HeroCarousel(
-          title: 'Nouvelles sorties',
-          provider: recentlyReleasedProvider,
-        ),
-        const SizedBox(height: 24),
-        // 1. Regardé récemment (historique récent) — bouton reprise. Pas
-        //    d'exclusion biblio : c'est l'historique personnel.
-        _MediaRow(
-          title: 'Regarde recemment',
-          provider: recentlyWatchedProvider,
-          withResume: true,
-        ),
-        // 2. Continuer à regarder (statut en cours) — bouton reprise. Pas
-        //    d'exclusion biblio : ce sont ses propres animes.
-        _MediaRow(
-          title: 'Continuer à regarder',
-          provider: continueWatchingProvider,
-          withResume: true,
-        ),
-        // 3. Les classiques (liste anime-sama).
-        _MediaRow(
-          title: 'Les classiques',
-          provider: classicsProvider,
-          excludeLibrary: true,
-        ),
-        // 4. Ça pourrait vous plaire (intersection des 3 genres favoris).
-        _MediaRow(
-          title: 'Ca pourrait vous plaire',
-          provider: recommendedProvider,
-          excludeLibrary: true,
-        ),
-        // 5. Par genre : une rangée par genre regardé, par nb de visualisations
-        //    décroissant (l'ordre du provider est déjà celui-là).
-        ...(genresAsync.valueOrNull ?? const <String>[])
-            .map((g) => _GenreRow(genre: g)),
-      ],
+      itemCount: fixedCount + genres.length,
+      itemBuilder: (context, index) {
+        switch (index) {
+          case 0:
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: _HeroCarousel(
+                title: 'Nouvelles sorties',
+                provider: recentlyReleasedProvider,
+              ),
+            );
+          case 1:
+            return _MediaRow(
+              title: 'Regarde recemment',
+              provider: recentlyWatchedProvider,
+              withResume: true,
+            );
+          case 2:
+            return _MediaRow(
+              title: 'Continuer à regarder',
+              provider: continueWatchingProvider,
+              withResume: true,
+            );
+          case 3:
+            return _MediaRow(
+              title: 'Les classiques',
+              provider: classicsProvider,
+              excludeLibrary: true,
+            );
+          case 4:
+            return _MediaRow(
+              title: 'Ca pourrait vous plaire',
+              provider: recommendedProvider,
+              excludeLibrary: true,
+            );
+          default:
+            return _GenreRow(genre: genres[index - fixedCount]);
+        }
+      },
     );
   }
 }

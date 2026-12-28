@@ -1,6 +1,6 @@
-/// Écran de démarrage animé : joue `loading.mp4` via media_kit, puis appelle
-/// [onDone]. Un timeout de secours garantit qu'on ne reste jamais bloqué si la
-/// vidéo n'émet pas d'événement « terminé ».
+/// Écran de démarrage animé : joue `loading.mp4` en boucle via media_kit
+/// exactement tant que l'application charge son contenu initial ([isReady]),
+/// puis disparaît en fondu dès que tout est prêt (ni plus, ni moins).
 library;
 
 import 'dart:async';
@@ -13,10 +13,17 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:path_provider/path_provider.dart';
 
 class SplashScreen extends StatefulWidget {
-  /// Appelé quand la vidéo est terminée (ou au timeout de secours).
+  /// Passe à `true` dès que le chargement initial de l'app est terminé.
+  final bool isReady;
+
+  /// Appelé une fois le fondu de sortie terminé pour démonter le splash.
   final VoidCallback onDone;
 
-  const SplashScreen({super.key, required this.onDone});
+  const SplashScreen({
+    super.key,
+    required this.isReady,
+    required this.onDone,
+  });
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -25,28 +32,40 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   late final Player _player = Player();
   late final VideoController _controller = VideoController(_player);
-  StreamSubscription<bool>? _completedSub;
   Timer? _fallbackTimer;
+  bool _fadingOut = false;
   bool _done = false;
 
   @override
   void initState() {
     super.initState();
-    // Timeout de secours : ne jamais rester bloqué sur le splash.
-    _fallbackTimer = Timer(const Duration(seconds: 8), _finish);
-    _completedSub = _player.stream.completed.listen((completed) {
-      if (completed) _finish();
-    });
-    _start();
+    // Plafond de sécurité : ne jamais rester bloqué si un provider ne répond pas.
+    _fallbackTimer = Timer(const Duration(seconds: 12), _beginFadeOut);
+    if (widget.isReady) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _finish());
+    } else {
+      _start();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SplashScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isReady && !_fadingOut) {
+      _beginFadeOut();
+    }
   }
 
   Future<void> _start() async {
     try {
       // media_kit lit un fichier local : on extrait l'asset sur disque.
       final path = await _extractLoadingVideo();
+      if (!mounted || _fadingOut || _done) return;
+      // Boucle fluide tant que le chargement continue.
+      await _player.setPlaylistMode(PlaylistMode.single);
       await _player.open(Media(path));
     } catch (_) {
-      _finish(); // en cas d'échec, on passe directement à l'app
+      // En cas d'échec vidéo, on laisse le fond noir jusqu'à isReady.
     }
   }
 
@@ -63,6 +82,16 @@ class _SplashScreenState extends State<SplashScreen> {
     return dest.path;
   }
 
+  void _beginFadeOut() {
+    if (_fadingOut || _done) return;
+    _fallbackTimer?.cancel();
+    if (!mounted) {
+      _finish();
+      return;
+    }
+    setState(() => _fadingOut = true);
+  }
+
   void _finish() {
     if (_done) return;
     _done = true;
@@ -73,19 +102,29 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void dispose() {
     _fallbackTimer?.cancel();
-    _completedSub?.cancel();
     _player.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Center(
-        child: AspectRatio(
-          aspectRatio: 16 / 9,
-          child: Video(controller: _controller, controls: NoVideoControls),
+    return AnimatedOpacity(
+      opacity: _fadingOut ? 0.0 : 1.0,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      onEnd: () {
+        if (_fadingOut) _finish();
+      },
+      child: IgnorePointer(
+        ignoring: _fadingOut,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: Center(
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Video(controller: _controller, controls: NoVideoControls),
+            ),
+          ),
         ),
       ),
     );
